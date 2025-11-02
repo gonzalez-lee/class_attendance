@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>添加课程</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+    <style>
+        .form-container {
+            max-width: 500px;
+            margin: 0 auto;
+        }
+        .type-option {
+            padding: 8px;
+            border-radius: 4px;
+            margin-right: 10px;
+            cursor: pointer;
+            border: 2px solid transparent;
+            transition: all 0.3s;
+        }
+        .type-option:hover {
+            border-color: #007bff;
+        }
+        .type-option.selected {
+            border-color: #007bff;
+            background-color: rgba(0, 123, 255, 0.1);
+        }
+    </style>
+</head>
+<body>
+    <div class="container mt-4">
+        <div class="form-container">
+            <h1 class="mb-4">添加新课程</h1>
+            
+            <!-- 返回按钮 -->
+            <div class="mb-4">
+                <a href="/" class="btn btn-secondary">返回主页</a>
+            </div>
+
+            <!-- 添加课程表单 -->
+            <form id="courseForm" action="/courses" method="POST">
+                <div class="mb-3">
+                    <label for="courseName" class="form-label">课程名称</label>
+                    <input type="text" class="form-control" id="courseName" name="name" required placeholder="请输入课程名称">
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">课程类型</label>
+                    <div class="d-flex">
+                        <div class="type-option selected" data-type="文化">
+                            <span class="badge bg-primary">文化</span>
+                        </div>
+                        <div class="type-option" data-type="体育">
+                            <span class="badge bg-success">体育</span>
+                        </div>
+                        <div class="type-option" data-type="艺术">
+                            <span class="badge bg-danger">艺术</span>
+                        </div>
+                    </div>
+                    <input type="hidden" id="courseType" name="type" value="文化">
+                </div>
+
+                <div class="mb-3">
+                    <label for="startDate" class="form-label">开始日期</label>
+                    <input type="date" class="form-control" id="startDate" name="start_date" required>
+                </div>
+
+                <div class="mb-3">
+                    <label for="endDate" class="form-label">结束日期</label>
+                    <input type="date" class="form-control" id="endDate" name="end_date" required>
+                </div>
+
+                <div class="mb-3">
+                    <button type="submit" class="btn btn-primary w-100">保存课程</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // 课程类型选择
+        const typeOptions = document.querySelectorAll('.type-option');
+        const courseTypeInput = document.getElementById('courseType');
+
+        typeOptions.forEach(option => {
+            option.addEventListener('click', () => {
+                // 移除所有选中状态
+                typeOptions.forEach(opt => opt.classList.remove('selected'));
+                // 添加当前选中状态
+                option.classList.add('selected');
+                // 设置隐藏输入框的值
+                courseTypeInput.value = option.dataset.type;
+            });
+        });
+
+        // 表单验证
+        const courseForm = document.getElementById('courseForm');
+        const startDateInput = document.getElementById('startDate');
+        const endDateInput = document.getElementById('endDate');
+
+        courseForm.addEventListener('submit', (e) => {
+            // 检查开始日期是否早于结束日期
+            if (startDateInput.value && endDateInput.value) {
+                const startDate = new Date(startDateInput.value);
+                const endDate = new Date(endDateInput.value);
+                
+                if (endDate <= startDate) {
+                    e.preventDefault();
+                    alert('结束日期必须晚于开始日期');
+                    return;
+                }
+            }
+
+            // 检查所有必填字段
+            if (!courseForm.checkValidity()) {
+                e.preventDefault();
+                e.stopPropagation();
+                courseForm.classList.add('was-validated');
+            }
+        });
+
+        // 设置默认日期为今天
+        const today = new Date().toISOString().split('T')[0];
+        startDateInput.value = today;
+        endDateInput.value = today;
+    </script>
+</body>
+</html>

@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= course.name %> - 考勤日历</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://code.jquery.com/ui/1.13.2/themes/base/jquery-ui.css">
+    <style>
+        .container {
+            max-width: 900px;
+        }
+        #calendar {
+            margin: 20px 0;
+        }
+        .ui-datepicker-calendar td {
+            position: relative;
+        }
+        .status-indicator {
+            position: absolute;
+            bottom: 2px;
+            right: 2px;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+        }
+        .status-到课 {
+            background-color: #28a745;
+        }
+        .status-请假 {
+            background-color: #ffc107;
+        }
+        .status-放假 {
+            background-color: #17a2b8;
+        }
+        .date-cell {
+            cursor: pointer;
+        }
+        .ui-datepicker-unselectable .ui-state-disabled {
+            cursor: not-allowed;
+        }
+        .stats-summary {
+            background-color: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        .status-badge {
+            padding: 5px 10px;
+            border-radius: 15px;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container mt-4">
+        <!-- 返回按钮和课程信息 -->
+        <div class="mb-4">
+            <a href="/" class="btn btn-secondary">返回课程列表</a>
+        </div>
+
+        <h1 class="mb-3"><%= course.name %></h1>
+        <p class="text-muted">
+            <span class="badge bg-primary"><%= course.type %>课</span>
+            &nbsp; 时间: <%= course.start_date %> 至 <%= course.end_date %>
+        </p>
+
+        <!-- 统计摘要 -->
+        <div class="stats-summary">
+            <div class="row text-center">
+                <div class="col-md-4">
+                    <span class="status-badge bg-success">到课</span>
+                    <span id="attendedCount" class="ms-2 h5">0</span>
+                </div>
+                <div class="col-md-4">
+                    <span class="status-badge bg-warning">请假</span>
+                    <span id="absentCount" class="ms-2 h5">0</span>
+                </div>
+                <div class="col-md-4">
+                    <span class="status-badge bg-info">放假</span>
+                    <span id="holidayCount" class="ms-2 h5">0</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 日历容器 -->
+        <div id="calendar"></div>
+
+        <!-- 状态选择菜单 -->
+        <div id="statusMenu" class="dropdown-menu" aria-labelledby="statusMenuButton">
+            <button class="dropdown-item status-option" data-status="到课">
+                <span class="status-indicator status-到课 me-2"></span>到课
+            </button>
+            <button class="dropdown-item status-option" data-status="请假">
+                <span class="status-indicator status-请假 me-2"></span>请假
+            </button>
+            <button class="dropdown-item status-option" data-status="放假">
+                <span class="status-indicator status-放假 me-2"></span>放假
+            </button>
+            <div class="dropdown-divider"></div>
+            <button class="dropdown-item text-danger" id="clearStatus">清除状态</button>
+        </div>
+    </div>
+
+    <script src="https://code.jquery.com/jquery-3.6.4.min.js"></script>
+    <script src="https://code.jquery.com/ui/1.13.2/jquery-ui.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        $(document).ready(function() {
+            const courseId = <%= course.id %>;
+            const startDate = new Date('<%= course.start_date %>');
+            const endDate = new Date('<%= course.end_date %>');
+            const attendance = <%= JSON.stringify(attendance) %>;
+            
+            // 初始化统计
+            updateStats();
+
+            // 初始化日历
+            $('#calendar').datepicker({
+                dateFormat: 'yy-mm-dd',
+                minDate: startDate,
+                maxDate: endDate,
+                beforeShowDay: function(date) {
+                    const dateString = $.datepicker.formatDate('yy-mm-dd', date);
+                    const status = attendance[dateString];
+                    
+                    let className = 'date-cell';
+                    let statusIndicator = '';
+                    
+                    if (status) {
+                        className += ' status-' + status;
+                        statusIndicator = `<div class="status-indicator status-${status}"></div>`;
+                    }
+                    
+                    return [true, className, statusIndicator];
+                },
+                onSelect: function(dateText) {
+                    showStatusMenu(dateText);
+                }
+            });
+
+            // 显示状态选择菜单
+            function showStatusMenu(dateText) {
+                const cell = $(`.ui-datepicker-calendar td:contains(${new Date(dateText).getDate()})`);
+                const offset = cell.offset();
+                const menu = $('#statusMenu');
+                
+                menu.css({
+                    position: 'absolute',
+                    left: offset.left + 'px',
+                    top: (offset.top + cell.outerHeight()) + 'px',
+                    zIndex: 10000
+                }).show();
+                
+                // 保存当前选中的日期
+                menu.data('selectedDate', dateText);
+            }
+
+            // 点击状态选项
+            $('.status-option').click(function() {
+                const status = $(this).data('status');
+                const dateText = $('#statusMenu').data('selectedDate');
+                
+                saveAttendance(dateText, status);
+                $('#statusMenu').hide();
+            });
+
+            // 清除状态
+            $('#clearStatus').click(function() {
+                const dateText = $('#statusMenu').data('selectedDate');
+                
+                delete attendance[dateText];
+                updateCalendar();
+                updateStats();
+                $('#statusMenu').hide();
+            });
+
+            // 点击页面其他地方隐藏菜单
+            $(document).click(function(e) {
+                if (!$(e.target).closest('#calendar').length && !$(e.target).closest('#statusMenu').length) {
+                    $('#statusMenu').hide();
+                }
+            });
+
+            // 保存考勤记录到服务器
+            function saveAttendance(date, status) {
+                $.ajax({
+                    url: '/attendance',
+                    method: 'POST',
+                    contentType: 'application/json',
+                    data: JSON.stringify({
+                        course_id: courseId,
+                        date: date,
+                        status: status
+                    }),
+                    success: function(response) {
+                        if (response.success) {
+                            attendance[date] = status;
+                            updateCalendar();
+                            updateStats();
+                        }
+                    },
+                    error: function() {
+                        alert('保存失败，请重试');
+                    }
+                });
+            }
+
+            // 更新日历显示
+            function updateCalendar() {
+                $('#calendar').datepicker('refresh');
+            }
+
+            // 更新统计信息
+            function updateStats() {
+                let attended = 0;
+                let absent = 0;
+                let holiday = 0;
+                
+                Object.values(attendance).forEach(status => {
+                    switch(status) {
+                        case '到课': attended++;
+                            break;
+                        case '请假': absent++;
+                            break;
+                        case '放假': holiday++;
+                            break;
+                    }
+                });
+                
+                $('#attendedCount').text(attended);
+                $('#absentCount').text(absent);
+                $('#holidayCount').text(holiday);
+            }
+        });
+    </script>
+</body>
+</html>

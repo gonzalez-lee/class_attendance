@@ -87,7 +87,7 @@
         <div id="calendar"></div>
 
         <!-- 状态选择菜单 -->
-        <div id="statusMenu" class="dropdown-menu" aria-labelledby="statusMenuButton">
+        <div id="statusMenu" class="dropdown-menu" style="display: none; position: absolute; z-index: 10000;">
             <button class="dropdown-item status-option" data-status="到课">
                 <span class="status-indicator status-到课 me-2"></span>到课
             </button>
@@ -141,23 +141,26 @@
 
             // 显示状态选择菜单
             function showStatusMenu(dateText) {
-                const cell = $(`.ui-datepicker-calendar td:contains(${new Date(dateText).getDate()})`);
+                const day = new Date(dateText).getDate();
+                const cell = $(`.ui-datepicker-calendar td a:contains(${day})`).parent();
                 const offset = cell.offset();
                 const menu = $('#statusMenu');
                 
-                menu.css({
-                    position: 'absolute',
-                    left: offset.left + 'px',
-                    top: (offset.top + cell.outerHeight()) + 'px',
-                    zIndex: 10000
-                }).show();
-                
-                // 保存当前选中的日期
-                menu.data('selectedDate', dateText);
+                if (cell.length > 0 && offset) {
+                    menu.css({
+                        position: 'absolute',
+                        left: offset.left + 'px',
+                        top: (offset.top + cell.outerHeight()) + 'px'
+                    }).show();
+                    
+                    // 保存当前选中的日期
+                    menu.data('selectedDate', dateText);
+                }
             }
 
             // 点击状态选项
-            $('.status-option').click(function() {
+            $('.status-option').click(function(e) {
+                e.stopPropagation();
                 const status = $(this).data('status');
                 const dateText = $('#statusMenu').data('selectedDate');
                 
@@ -166,7 +169,8 @@
             });
 
             // 清除状态
-            $('#clearStatus').click(function() {
+            $('#clearStatus').click(function(e) {
+                e.stopPropagation();
                 const dateText = $('#statusMenu').data('selectedDate');
                 
                 delete attendance[dateText];
@@ -180,6 +184,11 @@
                 if (!$(e.target).closest('#calendar').length && !$(e.target).closest('#statusMenu').length) {
                     $('#statusMenu').hide();
                 }
+            });
+
+            // 阻止菜单内部点击事件冒泡
+            $('#statusMenu').click(function(e) {
+                e.stopPropagation();
             });
 
             // 保存考勤记录到服务器
